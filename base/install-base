@@ -87,7 +87,9 @@ printf '\n[orchard]\nSigLevel = Required DatabaseOptional\nServer = %s\n' \
 # user; orchard-keyring (from [orchard]) for the key of Orchard's repository, which each
 # device's keyring takes on its first boot. No kernel, initramfs generator or firmware:
 # orchard's kernel package brings its own, and it carries the regulatory database (it replaces wireless-regdb, so the root has none).
-packages='base archlinuxarm-keyring orchard-keyring diffutils openssh iwd sudo python e2fsprogs dosfstools tzdata ca-certificates less nano'
+# bluez and bluez-utils: Bluetooth keyboards, paired with orchard's orchard-pair (bluez-utils'
+# bluetoothctl); bluetooth.target starts bluetoothd once the kernel registers a controller.
+packages='base archlinuxarm-keyring orchard-keyring diffutils openssh iwd bluez bluez-utils sudo python e2fsprogs dosfstools tzdata ca-certificates less nano'
 rm -rf "$root"
 mkdir -p "$root/var/lib/pacman"
 # Download first, bounded and retried: a mirror that ranked fast can stall later. Each attempt
@@ -133,7 +135,7 @@ chown -R --no-dereference "$(awk -F: '$1 == "tablet" { print $3 ":" $4 }' "$root
 sed -i 's/^root:[^:]*:/root:*:/' "$root/etc/shadow"
 # On every boot: the USB serial console, SSH, the USB network, Wi-Fi with its DNS, the clock.
 systemctl --root="$root" enable systemd-networkd.service systemd-resolved.service systemd-timesyncd.service \
-  sshd.service iwd.service serial-getty@ttyGS0.service
+  sshd.service iwd.service bluetooth.service serial-getty@ttyGS0.service
 # Nothing waits for a network: the USB cable and Wi-Fi come and go.
 systemctl --root="$root" disable systemd-networkd-wait-online.service
 # archlinux-keyring-wkd-sync.timer refreshes Arch's x86 developers' keys over the network as

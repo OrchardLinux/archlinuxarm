@@ -30,8 +30,9 @@ LOGO_MAGIC, LOGO_BYTES = b'm1n1_logo_256128', 16 + (256 * 256 + 128 * 128) * 4
 # What orchard's boot-entries (boot/initramfs/install/boot-entries) runs, besides shell built-ins.
 BOOT_ENTRIES_COMMANDS = ('sh', 'awk', 'tr', 'cat', 'cp', 'mv', 'rm', 'mkdir', 'rmdir', 'od', 'dd', 'cmp',
                          'sha256sum', 'wc', 'head', 'sort', 'sync', 'printf', 'uname', 'mount', 'pacman')
-# Packages the system needs: the init, SSH, Wi-Fi, the install's finishing step, sudo.
-REQUIRED = ('systemd', 'pacman', 'archlinuxarm-keyring', 'orchard-keyring', 'openssh', 'iwd', 'python', 'e2fsprogs',
+# Packages the system needs: the init, SSH, Wi-Fi, Bluetooth keyboards, the install's finishing step, sudo.
+REQUIRED = ('systemd', 'pacman', 'archlinuxarm-keyring', 'orchard-keyring', 'openssh', 'iwd', 'bluez', 'bluez-utils',
+            'python', 'e2fsprogs',
             'dosfstools', 'sudo', 'shadow', 'util-linux', 'diffutils')
 # Never in the root: a kernel, firmware or initramfs generator (orchard's kernel package brings its
 # own), and the regulatory database the kernel package carries (it replaces wireless-regdb).
@@ -150,10 +151,14 @@ def audit_archlinuxarm(directory, manifest):
     # on every boot. The root has no copy of its own, never masks it, and has loginctl for the lock.
     assert not [name for name in entries if 'orchard-buttons' in name], 'orchard-buttons belongs to the kernel package'
     assert 'usr/bin/loginctl' in entries
+    # The console's touch keyboard is orchard's platform service too: no copy, no mask, no display manager.
+    assert not [name for name in entries if 'orchard-keyboard' in name], 'orchard-keyboard belongs to the kernel package'
+    assert WANTS + 'display-manager.service' not in entries
     # Every boot is reachable over USB: a serial console login, SSH and the USB network.
     assert entries[WANTS + 'getty.target.wants/serial-getty@ttyGS0.service'][2].endswith(
         'lib/systemd/system/serial-getty@.service')
-    for unit in ('sshd.service', 'systemd-networkd.service', 'systemd-resolved.service', 'iwd.service'):
+    for unit in ('sshd.service', 'systemd-networkd.service', 'systemd-resolved.service', 'iwd.service',
+                 'bluetooth.service'):
         assert enabled(entries, unit), unit
     assert not enabled(entries, 'systemd-networkd-wait-online.service')
     assert b'Name=usb0' in entries['usr/lib/systemd/network/50-orchard-usb.network'][0]
@@ -171,6 +176,7 @@ def audit_archlinuxarm(directory, manifest):
     # resize2fs, fsck.vfat, chpasswd and python3: what the install finish step runs in the root.
     for name in ('usr/bin/resize2fs', 'usr/bin/fsck.vfat', 'usr/bin/chpasswd', 'usr/bin/python3', 'usr/bin/sshd',
                  'usr/bin/iwctl', 'usr/lib/iwd/iwd', 'usr/bin/sudo',
+                 'usr/lib/bluetooth/bluetoothd', 'usr/bin/bluetoothctl',
                  'usr/libexec/orchard-ready', 'usr/libexec/orchard-check-platform',
                  'usr/libexec/orchard-clear-splash', 'usr/libexec/orchard-console'):
         assert name in entries, name

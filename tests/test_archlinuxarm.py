@@ -51,11 +51,12 @@ def fake_base(path, arch='aarch64', packages=PACKAGES, drop=()):
         'etc/group': b'root:x:0:root\nwheel:x:998:tablet\ntablet:x:1000:\n', 'etc/machine-id': b'',
         'etc/hostname': b'builder\n', loader: ELF[arch],
         'usr/lib/iwd/iwd': ELF[arch],
+        'usr/lib/bluetooth/bluetoothd': ELF[arch],
         # orchard-keyring's: the key of Orchard's repository.
         'usr/share/pacman/keyrings/orchard.gpg': b'-----BEGIN PGP PUBLIC KEY BLOCK-----\n',
         'usr/share/pacman/keyrings/orchard-trusted': f'{audit.ORCHARD_KEY}:4:\n'.encode(),
         **{'usr/bin/' + name: b'#!/bin/sh\n' for name in audit.BOOT_ENTRIES_COMMANDS + (
-            'resize2fs', 'fsck.vfat', 'chpasswd', 'python3', 'sshd', 'iwctl', 'sudo', 'loginctl')},
+            'resize2fs', 'fsck.vfat', 'chpasswd', 'python3', 'sshd', 'iwctl', 'sudo', 'loginctl', 'bluetoothctl')},
     }
     links = {'lib': 'usr/lib', 'bin': 'usr/bin', 'sbin': 'usr/bin', 'usr/sbin': 'bin',
              'usr/bin/init': '../lib/systemd/systemd',
@@ -63,6 +64,7 @@ def fake_base(path, arch='aarch64', packages=PACKAGES, drop=()):
              WANTS + 'getty.target.wants/serial-getty@ttyGS0.service': '/usr/lib/systemd/system/serial-getty@.service',
              WANTS + 'multi-user.target.wants/sshd.service': '/usr/lib/systemd/system/sshd.service',
              WANTS + 'multi-user.target.wants/iwd.service': '/usr/lib/systemd/system/iwd.service',
+             WANTS + 'bluetooth.target.wants/bluetooth.service': '/usr/lib/systemd/system/bluetooth.service',
              WANTS + 'multi-user.target.wants/systemd-networkd.service':
                  '/usr/lib/systemd/system/systemd-networkd.service',
              WANTS + 'sysinit.target.wants/systemd-resolved.service':
@@ -241,7 +243,7 @@ class ArchLinuxARMBase(unittest.TestCase):
         self.assertNotIn('rbind', recipe)
         self.assertNotRegex(recipe, r'(?m)^\s*mount\b')   # pacman mounts nothing, nor does the recipe
         included = next(line for line in recipe.splitlines() if line.startswith('packages=')).split("'")[1].split()
-        for package in ('base', 'archlinuxarm-keyring', 'openssh', 'iwd', 'sudo', 'python'):
+        for package in ('base', 'archlinuxarm-keyring', 'openssh', 'iwd', 'bluez', 'bluez-utils', 'sudo', 'python'):
             self.assertIn(package, included)
         for package in included:
             self.assertFalse(package.startswith(('linux', 'mkinitcpio', 'wireless-regdb')) or 'firmware' in package,
