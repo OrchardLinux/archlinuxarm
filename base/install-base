@@ -51,6 +51,8 @@ cat "$mirrors"
 
 pacman-key --init
 pacman-key --populate archlinuxarm
+# pacman-key leaves gpg-agent running, holding the build environment's /dev: stop it when done.
+trap 'gpgconf --homedir /etc/pacman.d/gnupg --kill all 2>/dev/null || true' EXIT
 
 # What the system and the installer's finishing step need: base (systemd, shadow's chpasswd,
 # util-linux's mount, coreutils, gawk) and diffutils (cmp): every command orchard's boot-entries runs; the
