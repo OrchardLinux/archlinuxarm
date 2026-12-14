@@ -51,6 +51,9 @@ def fake_base(path, arch='aarch64', packages=PACKAGES, drop=()):
         'etc/group': b'root:x:0:root\nwheel:x:998:tablet\ntablet:x:1000:\n', 'etc/machine-id': b'',
         'etc/hostname': b'builder\n', loader: ELF[arch],
         'usr/lib/iwd/iwd': ELF[arch],
+        # orchard-keyring's: the key of Orchard's repository.
+        'usr/share/pacman/keyrings/orchard.gpg': b'-----BEGIN PGP PUBLIC KEY BLOCK-----\n',
+        'usr/share/pacman/keyrings/orchard-trusted': f'{audit.ORCHARD_KEY}:4:\n'.encode(),
         **{'usr/bin/' + name: b'#!/bin/sh\n' for name in audit.BOOT_ENTRIES_COMMANDS + (
             'resize2fs', 'fsck.vfat', 'chpasswd', 'python3', 'sshd', 'iwctl', 'sudo')},
     }
@@ -153,6 +156,12 @@ class ArchLinuxARMRelease(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'iwd.service'):
                 audit.audit(output)
 
+    def test_the_audit_refuses_a_root_without_orchards_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output, _, _ = release(Path(directory), drop={'usr/share/pacman/keyrings/orchard-trusted'})
+            with self.assertRaisesRegex(AssertionError, 'orchard-trusted'):
+                audit.audit(output)
+
     def test_the_audit_refuses_a_root_with_a_kernel_or_the_regulatory_database(self):
         for package in ('linux-aarch64', 'wireless-regdb'):
             with self.subTest(package=package), tempfile.TemporaryDirectory() as directory:
@@ -232,7 +241,13 @@ class ArchLinuxARMBase(unittest.TestCase):
             self.assertFalse(package.startswith(('linux', 'mkinitcpio', 'wireless-regdb')) or 'firmware' in package,
                              package)
         self.assertIn('rm -f "$root"/etc/ssh/ssh_host_*', recipe)
-        self.assertIn('SigLevel = Optional TrustAll', recipe)
+        self.assertNotIn('TrustAll', recipe)
+        self.assertIn('orchard-keyring', included)
+        # [orchard] is its signed copy, in the root and in the build, trusted by the key's fingerprint.
+        self.assertEqual(recipe.count('SigLevel = Required DatabaseOptional'), 2)
+        self.assertEqual(recipe.count('releases/download/orchard-$arch'), 2)
+        self.assertIn('pacman-key --lsign-key "$orchard_key"', recipe)
+        self.assertIn('orchard_key=3487317EC3E52603C54B6743B2E8B9F67D52036B', recipe)
 
     def test_native_aarch64_base_runs_the_recipe_in_the_pinned_image(self):
         commands = self.native('aarch64')

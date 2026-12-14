@@ -1,8 +1,9 @@
 [Unit]
-Description=Make this device's pacman keyring (Arch Linux ARM's keys)
-# The root ships no keyring, so every device makes its own local key. The marker is written
-# only once both steps have finished: a device stopped halfway runs them again on the next
-# boot, and both are safe to repeat. Removing /etc/pacman.d/gnupg removes the marker too.
+Description=Make this device's pacman keyring (Arch Linux ARM's and Orchard's keys)
+# The root ships no keyring, so every device makes its own local key. --populate takes every
+# keyring in /usr/share/pacman/keyrings: archlinuxarm-keyring's and orchard-keyring's. The
+# marker is written only once both steps have finished: a device stopped halfway runs them
+# again on the next boot, and both are safe to repeat. Removing /etc/pacman.d/gnupg removes the marker too.
 ConditionPathExists=!/etc/pacman.d/gnupg/.orchard-populated
 After=local-fs.target time-set.target
 
