@@ -18,9 +18,11 @@ Orchard distribution in one small repository, there to be read and copied.
   every command that script calls.
 - **Orchard's package repository.** `/etc/pacman.conf` lists `[orchard]` before Arch Linux
   ARM's own repositories, so `pacman -Syu` keeps the kernel updated like any other package.
-  It is not signed yet (`SigLevel = Optional TrustAll`, as in Omarchy A): pacman trusts
-  what GitHub serves over HTTPS until OrchardLinux/packages has its key. Each device makes
-  its own pacman keyring on its first boot (`orchard-pacman-init`); the root ships none.
+  It is signed: pacman.conf lists its signed copy (`orchard-$arch`) with
+  `SigLevel = Required DatabaseOptional`, and the root has `orchard-keyring`, the package
+  with the repository's key, as Omarchy A does. Each device makes its own pacman keyring on
+  its first boot (`orchard-pacman-init`), with Arch Linux ARM's keys and Orchard's; the root
+  ships none.
 - **Wi-Fi.** iwd configures the network itself (address, routes) and hands its DNS servers
   to systemd-resolved, so the system reaches the internet on its own and gets its updates.
   The Wi-Fi firmware comes with the kernel package.

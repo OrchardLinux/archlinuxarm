@@ -54,6 +54,29 @@ pacman-key --populate archlinuxarm
 # pacman-key leaves gpg-agent running, holding the build environment's /dev: stop it when done.
 trap 'gpgconf --homedir /etc/pacman.d/gnupg --kill all 2>/dev/null || true' EXIT
 
+# Orchard's package repository, signed (OrchardLinux/packages docs/signing.md): its key is
+# the package orchard-keyring's orchard.gpg, trusted here by its fingerprint. The build takes
+# orchard-keyring from it, listed after Arch Linux ARM's repositories, so every other package
+# still comes from Arch Linux ARM.
+orchard_key=3487317EC3E52603C54B6743B2E8B9F67D52036B
+cat > /tmp/orchard.gpg <<'KEY'
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEaxvD9RYJKwYBBAHaRw8BAQdAtm6w4FhVQOe30pHKuzjD3x6JA5Tu8c22MaDZ
+aUP4Wpu0MU9yY2hhcmRMaW51eCBwYWNrYWdlcyA8cGFja2FnZXNAb3JjaGFyZGxp
+bnV4Lm9yZz6IkAQTFgoAOBYhBDSHMX7D5SYDxUtnQ7LoufZ9UgNrBQJrG8P1AhsD
+BQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJELLoufZ9UgNrJMwBAOE+K4DnQfZh
+ccwTYO9kP1VVw0AyfNeey1qQe4Tqf1OFAQCU9nDsgWy3bBzQQNnjusW6TrX51/6X
+DIlbxtTydqVZDw==
+=NzGq
+-----END PGP PUBLIC KEY BLOCK-----
+KEY
+pacman-key --add /tmp/orchard.gpg
+pacman-key --lsign-key "$orchard_key"
+rm /tmp/orchard.gpg
+printf '\n[orchard]\nSigLevel = Required DatabaseOptional\nServer = %s\n' \
+  'https://github.com/OrchardLinux/packages/releases/download/orchard-$arch' >> /etc/pacman.conf
+
 # What the system and the installer's finishing step need: base (systemd, shadow's chpasswd,
 # util-linux's mount, coreutils, gawk) and diffutils (cmp): every command orchard's boot-entries runs; the
 # keyring pacman checks Arch Linux ARM's packages with; OpenSSH for SSH and systemd-networkd
@@ -61,9 +84,10 @@ trap 'gpgconf --homedir /etc/pacman.d/gnupg --kill all 2>/dev/null || true' EXIT
 # reaches the internet on its own and keeps its kernel updated (systemd-resolved, in systemd,
 # takes iwd's DNS); python (the finishing program and the console helpers); e2fsprogs
 # (resize2fs) and dosfstools (the check of /boot); tzdata for the time zone; sudo for the one
-# user. No kernel, initramfs generator or firmware: orchard's kernel package brings its own,
-# and it carries the regulatory database (it replaces wireless-regdb, so the root has none).
-packages='base archlinuxarm-keyring diffutils openssh iwd sudo python e2fsprogs dosfstools tzdata ca-certificates less nano'
+# user; orchard-keyring (from [orchard]) for the key of Orchard's repository, which each
+# device's keyring takes on its first boot. No kernel, initramfs generator or firmware:
+# orchard's kernel package brings its own, and it carries the regulatory database (it replaces wireless-regdb, so the root has none).
+packages='base archlinuxarm-keyring orchard-keyring diffutils openssh iwd sudo python e2fsprogs dosfstools tzdata ca-certificates less nano'
 rm -rf "$root"
 mkdir -p "$root/var/lib/pacman"
 # Download first, bounded and retried: a mirror that ranked fast can stall later. Each attempt
@@ -90,15 +114,14 @@ pacman --root "$root" -Dk
 
 # Orchard's package repository, before every other: a name comes from the first repository
 # that lists it, so pacman -Syu takes orchard's kernel package (linux-orchard-PLATFORM) from
-# there, as Omarchy A does. Not signed yet: pacman trusts what GitHub serves over HTTPS
-# (OrchardLinux/packages' README); once its key exists this becomes
-# SigLevel = Required DatabaseOptional and the keyring package brings the key.
+# there, as Omarchy A does. Its signed copy (orchard-$arch), checked with the key of
+# orchard-keyring, which orchard-pacman-init adds to the device's keyring on its first boot.
 conf="$root/etc/pacman.conf"
 if [ "$(grep -cx '\[core\]' "$conf")" != 1 ] || grep -qx '\[orchard\]' "$conf"; then
   echo "Expected one [core] and no [orchard] in $conf" >&2; exit 1
 fi
-awk '$0 == "[core]" { print "[orchard]"; print "SigLevel = Optional TrustAll"
-                      print "Server = https://github.com/OrchardLinux/packages/releases/download/repo-$arch"; print "" }
+awk '$0 == "[core]" { print "[orchard]"; print "SigLevel = Required DatabaseOptional"
+                      print "Server = https://github.com/OrchardLinux/packages/releases/download/orchard-$arch"; print "" }
      { print }' "$conf" > "$conf.new" && cat "$conf.new" > "$conf" && rm "$conf.new"
 
 # The one user, in wheel (sudo through /etc/sudoers.d, the overlay); its password comes at

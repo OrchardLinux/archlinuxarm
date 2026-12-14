@@ -19,9 +19,11 @@ ARCHITECTURES = {
     'armv7': {'class': 1, 'machine': 40, 'pacman': 'armv7h', 'loader': 'usr/lib/ld-linux-armhf.so.3'},
 }
 # Orchard's package repository (OrchardLinux/packages), first in pacman.conf, as base/install-base
-# writes it: not signed yet, so pacman trusts what GitHub serves over HTTPS.
-ORCHARD_REPOSITORY = ('[orchard]\nSigLevel = Optional TrustAll\n'
-                      'Server = https://github.com/OrchardLinux/packages/releases/download/repo-$arch\n\n[core]\n')
+# writes it: its signed copy, checked with the key of orchard-keyring (in REQUIRED).
+ORCHARD_REPOSITORY = ('[orchard]\nSigLevel = Required DatabaseOptional\n'
+                      'Server = https://github.com/OrchardLinux/packages/releases/download/orchard-$arch\n\n[core]\n')
+# The key that signs it, which orchard-keyring carries and pacman-key --populate trusts.
+ORCHARD_KEY = '3487317EC3E52603C54B6743B2E8B9F67D52036B'
 WANTS = 'etc/systemd/system/'
 # m1n1's custom logo (release.toml's logo): RGBA on black, 256x256 then 128x128.
 LOGO_MAGIC, LOGO_BYTES = b'm1n1_logo_256128', 16 + (256 * 256 + 128 * 128) * 4
@@ -29,7 +31,7 @@ LOGO_MAGIC, LOGO_BYTES = b'm1n1_logo_256128', 16 + (256 * 256 + 128 * 128) * 4
 BOOT_ENTRIES_COMMANDS = ('sh', 'awk', 'tr', 'cat', 'cp', 'mv', 'rm', 'mkdir', 'rmdir', 'od', 'dd', 'cmp',
                          'sha256sum', 'wc', 'head', 'sort', 'sync', 'printf', 'uname', 'mount', 'pacman')
 # Packages the system needs: the init, SSH, Wi-Fi, the install's finishing step, sudo.
-REQUIRED = ('systemd', 'pacman', 'archlinuxarm-keyring', 'openssh', 'iwd', 'python', 'e2fsprogs',
+REQUIRED = ('systemd', 'pacman', 'archlinuxarm-keyring', 'orchard-keyring', 'openssh', 'iwd', 'python', 'e2fsprogs',
             'dosfstools', 'sudo', 'shadow', 'util-linux', 'diffutils')
 # Never in the root: a kernel, firmware or initramfs generator (orchard's kernel package brings its
 # own), and the regulatory database the kernel package carries (it replaces wireless-regdb).
@@ -131,7 +133,12 @@ def audit_archlinuxarm(directory, manifest):
     conf = entries['etc/pacman.conf'][0].decode()
     assert ORCHARD_REPOSITORY in conf and conf.count('[orchard]') == 1
     assert conf.index('[orchard]') < conf.index('[core]') < conf.index('[extra]')
-    # Each device makes its own pacman keyring on its first boot.
+    # Each device makes its own pacman keyring on its first boot, Orchard's key in it: pacman-key
+    # --populate takes every keyring in /usr/share/pacman/keyrings.
+    keyring = 'usr/share/pacman/keyrings/'
+    assert keyring + 'orchard-trusted' in entries and keyring + 'orchard.gpg' in entries, 'orchard-keyring: no orchard-trusted'
+    trusted = entries[keyring + 'orchard-trusted'][0].decode()
+    assert any(line.split(':')[0] == ORCHARD_KEY for line in trusted.splitlines()), trusted
     assert entries[WANTS + 'multi-user.target.wants/orchard-pacman-init.service'][2] == \
         '/usr/lib/systemd/system/orchard-pacman-init.service'
     # What the kernel package needs at install: it has no depends, and its hooks run orchard's
