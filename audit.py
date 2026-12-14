@@ -138,6 +138,11 @@ def audit_archlinuxarm(directory, manifest):
     # boot-entries (POSIX sh), which calls these.
     for name in BOOT_ENTRIES_COMMANDS:
         assert 'usr/bin/' + name in entries, name
+    # The buttons (Power: lock and screen off; Power or Home: screen on; volume) are orchard's
+    # platform service: the kernel package brings orchard-buttons and its generator enables it
+    # on every boot. The root has no copy of its own, never masks it, and has loginctl for the lock.
+    assert not [name for name in entries if 'orchard-buttons' in name], 'orchard-buttons belongs to the kernel package'
+    assert 'usr/bin/loginctl' in entries
     # Every boot is reachable over USB: a serial console login, SSH and the USB network.
     assert entries[WANTS + 'getty.target.wants/serial-getty@ttyGS0.service'][2].endswith(
         'lib/systemd/system/serial-getty@.service')

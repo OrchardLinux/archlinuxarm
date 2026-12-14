@@ -52,7 +52,7 @@ def fake_base(path, arch='aarch64', packages=PACKAGES, drop=()):
         'etc/hostname': b'builder\n', loader: ELF[arch],
         'usr/lib/iwd/iwd': ELF[arch],
         **{'usr/bin/' + name: b'#!/bin/sh\n' for name in audit.BOOT_ENTRIES_COMMANDS + (
-            'resize2fs', 'fsck.vfat', 'chpasswd', 'python3', 'sshd', 'iwctl', 'sudo')},
+            'resize2fs', 'fsck.vfat', 'chpasswd', 'python3', 'sshd', 'iwctl', 'sudo', 'loginctl')},
     }
     links = {'lib': 'usr/lib', 'bin': 'usr/bin', 'sbin': 'usr/bin', 'usr/sbin': 'bin',
              'usr/bin/init': '../lib/systemd/systemd',
@@ -145,6 +145,12 @@ class ArchLinuxARMRelease(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output, _, _ = release(Path(directory), drop={WANTS + 'getty.target.wants/serial-getty@ttyGS0.service'})
             with self.assertRaises(KeyError):
+                audit.audit(output)
+
+    def test_the_audit_refuses_a_root_without_loginctl_for_the_buttons_lock(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output, _, _ = release(Path(directory), drop={'usr/bin/loginctl'})
+            with self.assertRaises(AssertionError):
                 audit.audit(output)
 
     def test_the_audit_refuses_a_root_without_wifi(self):
