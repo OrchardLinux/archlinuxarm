@@ -224,7 +224,7 @@ class ArchLinuxARMBase(unittest.TestCase):
         recipe = (PROJECT / 'base/install-base').read_text()
         self.assertIn('pacman --root "$root" --hookdir "$hooks" -S --noconfirm $packages', recipe)
         self.assertNotIn('rbind', recipe)
-        self.assertNotIn('mount ', recipe)
+        self.assertNotRegex(recipe, r'(?m)^\s*mount\b')   # pacman mounts nothing, nor does the recipe
         included = next(line for line in recipe.splitlines() if line.startswith('packages=')).split("'")[1].split()
         for package in ('base', 'archlinuxarm-keyring', 'openssh', 'iwd', 'sudo', 'python'):
             self.assertIn(package, included)

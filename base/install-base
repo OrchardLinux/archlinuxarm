@@ -16,18 +16,21 @@ umask 022
 # no download user and no sandbox (a container has neither the user switch nor Landlock to
 # spare), ten downloads at a time (Arch Linux ARM's mirrors are slow per connection), pacman's
 # own stall timeout kept (nothing for 10 s: the next mirror), and the root's architecture
-# named, whatever the CPU running this says (armv8l in a 64-bit kernel's 32-bit mode).
+# named, whatever the CPU running this says (armv8l in a 64-bit kernel's 32-bit mode). No
+# free-space check: in a chroot pacman finds no mount point for its cache and refuses.
 sed -i '/^DownloadUser = /d; /^DisableDownloadTimeout/d; /^DisableSandbox/d
         s/^#\?ParallelDownloads.*/ParallelDownloads = 10/
         s/^#\?Architecture *=.*/Architecture = '"$ARCH"'/
-        /^CheckSpace/a DisableSandboxFilesystem\nDisableSandboxSyscalls' /etc/pacman.conf
+        s/^CheckSpace$/DisableSandboxFilesystem\nDisableSandboxSyscalls/' /etc/pacman.conf
+grep -qx DisableSandboxSyscalls /etc/pacman.conf
 
 # The mirrors that answer fastest from here now, fastest first, mirror.archlinuxarm.org (which
-# redirects to one near here) always last: each candidate fetches the first 2 MiB of its extra
+# redirects to one near here, over plain HTTP: its certificate names another host; pacman checks
+# every package's signature) always last: each candidate fetches the first 2 MiB of its extra
 # database, at most 8 s, all at once. Without any answer the image's list stays.
 mirrors=/etc/pacman.d/mirrorlist
 work=$(mktemp -d)
-for mirror in mirror.archlinuxarm.org ca.us.mirror.archlinuxarm.org fl.us.mirror.archlinuxarm.org \
+for mirror in ca.us.mirror.archlinuxarm.org fl.us.mirror.archlinuxarm.org \
     nj.us.mirror.archlinuxarm.org de.mirror.archlinuxarm.org de3.mirror.archlinuxarm.org \
     de4.mirror.archlinuxarm.org dk.mirror.archlinuxarm.org fr.mirror.archlinuxarm.org \
     gr.mirror.archlinuxarm.org hu.mirror.archlinuxarm.org tw.mirror.archlinuxarm.org; do
@@ -40,13 +43,16 @@ ranked=$(cat "$work"/* | sort -rn | head -n 5 | awk '{ print $2 }')
 rm -rf "$work"
 if [ -n "$ranked" ]; then
   { echo "# Fastest Arch Linux ARM mirrors from the build host (base/install-base)"
-    for mirror in $ranked mirror.archlinuxarm.org; do echo "Server = https://$mirror/\$arch/\$repo"; done
+    for mirror in $ranked; do echo "Server = https://$mirror/\$arch/\$repo"; done
+    echo 'Server = http://mirror.archlinuxarm.org/$arch/$repo'
   } | awk '!seen[$0]++' > "$mirrors"
 fi
 cat "$mirrors"
 
 pacman-key --init
 pacman-key --populate archlinuxarm
+# pacman-key leaves gpg-agent running, holding the build environment's /dev: stop it when done.
+trap 'gpgconf --homedir /etc/pacman.d/gnupg --kill all 2>/dev/null || true' EXIT
 
 # What the system and the installer's finishing step need: base (systemd, shadow's chpasswd,
 # util-linux's mount, coreutils, gawk) and diffutils (cmp): every command orchard's boot-entries runs; the
