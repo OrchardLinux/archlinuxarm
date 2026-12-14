@@ -47,9 +47,10 @@ def pinned(recipe):
     return matches[0]
 
 
-def fetch(urls, path, size, digest):
-    """PATH with the pinned bytes: the first of URLS that serves them (kept for the next build)."""
-    if path.is_file() and path.stat().st_size == size and sha(path) == digest:
+def fetch(urls, path, limit, digest):
+    """PATH with the pinned bytes (sha256 DIGEST, at most LIMIT bytes): the first of URLS that serves
+    them, kept for the next build."""
+    if path.is_file() and sha(path) == digest:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     failures = []
@@ -60,14 +61,14 @@ def fetch(urls, path, size, digest):
                 count = 0
                 while block := source.read(1 << 20):
                     count += len(block)
-                    if count > size:
+                    if count > limit:
                         raise ValueError('larger than its pin')
                     output.write(block)
         except (OSError, ValueError) as error:
             failures.append(f'{url}: {error}')
             partial.unlink(missing_ok=True)
             continue
-        if partial.stat().st_size == size and sha(partial) == digest:
+        if sha(partial) == digest:
             partial.replace(path)
             return path
         partial.unlink()
