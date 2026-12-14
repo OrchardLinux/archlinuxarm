@@ -61,8 +61,9 @@ sudo pacman -Syu                     # Arch Linux ARM's updates and Orchard's ke
 ## Keyboards
 
 - **Touch keyboard**: on the console from boot, at the bottom of the screen; the console
-  shrinks to fit above it and it turns with the screen. Press Home, or both volume buttons
-  together, to hide it or bring it back (`sudo orchard-keyboard` does the same). It is
+  shrinks to fit above it and it turns with the screen. Its own hide key (the keyboard symbol at the end of
+  its bottom row) leaves a small tab at the bottom edge; tap the tab to bring it back. The same
+  on every device, no hardware button (`sudo orchard-keyboard` does the same from a shell). It is
   Orchard's ([docs/keyboards.md](https://github.com/OrchardLinux/orchard/blob/main/docs/keyboards.md)),
   postmarketOS's buffyboard, and comes with the kernel package. It stays away from a desktop:
   where a display manager is enabled it does not start.
