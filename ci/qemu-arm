@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Let this Linux ARM64 host run ROOT's 32-bit ARM programs in a chroot: as they are where the CPU
+# runs 32-bit code itself, else under qemu-arm. Not every arm64 CPU has AArch32 (some of
+# GitHub's ubuntu-24.04-arm runners lack it; Apple's chips do too), and there every 32-bit
+# program fails with "exec format error". qemu-arm is then registered with binfmt_misc's F
+# flag, so the kernel holds the emulator open and it serves programs inside the chroot too.
+# OrchardLinux/packages' ci/container does the same for its containers.
+#
+#   sudo ci/qemu-arm ROOT    (as root; build_base.py --native --arch armv7 runs it)
+set -euo pipefail
+root=${1:?Usage: ci/qemu-arm ROOT}
+if chroot "$root" /usr/bin/true 2>/dev/null; then
+  echo "ci/qemu-arm: this CPU runs 32-bit ARM code itself"
+  exit 0
+fi
+echo "ci/qemu-arm: this CPU runs no 32-bit ARM code; registering qemu-arm" >&2
+qemu=/usr/bin/qemu-arm-static
+if [[ ! -x $qemu ]]; then
+  apt-get -qq update >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get -qq install -y --no-install-recommends qemu-user-static >/dev/null
+fi
+[[ -e /proc/sys/fs/binfmt_misc/register ]] || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+for entry in /proc/sys/fs/binfmt_misc/qemu-arm /proc/sys/fs/binfmt_misc/qemu-arm-static; do
+  [[ ! -e $entry ]] || echo -1 > "$entry"
+done
+# qemu's own magic and mask for 32-bit little-endian ARM executables (qemu-binfmt-conf.sh).
+printf '%s' ':qemu-arm:M::\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28\x00:\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:'"$qemu"':F' \
+  > /proc/sys/fs/binfmt_misc/register
+chroot "$root" /usr/bin/true
+echo "ci/qemu-arm: 32-bit ARM programs run under qemu-arm"

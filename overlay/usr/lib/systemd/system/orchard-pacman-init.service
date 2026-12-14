@@ -1,0 +1,21 @@
+[Unit]
+Description=Make this device's pacman keyring (Arch Linux ARM's keys)
+# The root ships no keyring, so every device makes its own local key. The marker is written
+# only once both steps have finished: a device stopped halfway runs them again on the next
+# boot, and both are safe to repeat. Removing /etc/pacman.d/gnupg removes the marker too.
+ConditionPathExists=!/etc/pacman.d/gnupg/.orchard-populated
+After=local-fs.target time-set.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate
+ExecStart=/usr/bin/touch /etc/pacman.d/gnupg/.orchard-populated
+# pacman-key leaves a gpg-agent running in /etc/pacman.d/gnupg; stop it once done.
+ExecStartPost=-/usr/bin/gpgconf --homedir /etc/pacman.d/gnupg --kill gpg-agent
+
+[Install]
+WantedBy=multi-user.target

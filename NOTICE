@@ -1,0 +1,9 @@
+Default project license: GPL-2.0-or-later (LICENSE).
+Arch Linux ARM's packages, which the base is built from, keep their own licenses (each package's
+/usr/share/licenses/PACKAGE in the root, and its license field in pacman's database).
+base/armv7/archlinuxarm-build.asc: the public key Arch Linux ARM signs its root archives with
+(https://archlinuxarm.org/about/package-signing).
+Arch Linux is a trademark of the Arch Linux project. This is not an official Arch Linux or
+Arch Linux ARM release, and no endorsement is implied.
+boot/artwork/: this repository's own mark, under its license; not the Arch Linux logo
+(boot/artwork/source.json).

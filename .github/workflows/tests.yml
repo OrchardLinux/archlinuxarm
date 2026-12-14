@@ -1,0 +1,28 @@
+# The tests, on every pull request and push to main. release.yml builds and publishes tags.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    env:
+      HARDWARE_TAG: dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # Tests follow orchard main; builds use the pinned orchard build (ci/dependencies).
+      - run: bash ci/dependencies
+        env:
+          ORCHARD_REF: main
+      - run: .venv/bin/python -m unittest discover -s tests -v

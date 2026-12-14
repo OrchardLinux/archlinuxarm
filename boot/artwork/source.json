@@ -1,0 +1,6 @@
+{
+  "file": "mark.svg",
+  "author": "OrchardLinux/archlinuxarm",
+  "license": "GPL-2.0-or-later (this repository's license)",
+  "why": "The Arch Linux logo is a trademark: its policy (https://terms.archlinux.org/docs/trademark-policy/) needs the Arch Linux Project Lead's explicit permission for a product with a new kernel, and Arch Linux ARM uses the logo under that permission (https://archlinuxarm.org/about). This unofficial release asked for none, so it shows a plain mark of its own."
+}

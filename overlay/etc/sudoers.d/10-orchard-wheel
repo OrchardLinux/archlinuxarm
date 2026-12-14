@@ -1,0 +1,2 @@
+# The one user is in wheel: sudo with its own password (the installer sets it).
+%wheel ALL=(ALL:ALL) ALL

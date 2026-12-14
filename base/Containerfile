@@ -1,0 +1,7 @@
+# Arch Linux ARM aarch64 (arch4edu's archlinuxarm image, the one Omarchy A builds in), in which
+# install-base runs pacman. The root it builds comes from Arch Linux ARM's signed mirrors, checked
+# against archlinuxarm-keyring, not from this image. pacman installs into a new directory and
+# mounts nothing, so the recipe needs no privilege: build_base.py runs it in a plain container
+# locally, or natively as root in a chroot in CI. armv7h builds in armv7/ (the official root
+# archive of one dated build), the same recipe.
+FROM docker.io/arch4edu/archlinuxarm@sha256:1db43d1af9917db5fd34af3dab64e2b229a21240e81bb765e3d2d3c34739d587
