@@ -161,7 +161,10 @@ def audit_archlinuxarm(directory, manifest):
                  'bluetooth.service'):
         assert enabled(entries, unit), unit
     assert not enabled(entries, 'systemd-networkd-wait-online.service')
-    assert b'Name=usb0' in entries['usr/lib/systemd/network/50-orchard-usb.network'][0]
+    usb_network = entries['usr/lib/systemd/network/50-orchard-usb.network'][0]
+    assert b'Name=usb0' in usb_network
+    # Its one DHCP address is never held by a stored lease for a gadget MAC that is gone.
+    assert b'\nPersistLeases=no\n' in usb_network
     assert b'ssh-keygen -A' in entries['usr/lib/systemd/system/sshd.service.d/orchard.conf'][0]
     assert b'PasswordAuthentication no' in entries['etc/ssh/sshd_config.d/orchard.conf'][0]
     assert any(line.startswith('Include /etc/ssh/sshd_config.d/') for line in
