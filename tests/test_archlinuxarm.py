@@ -164,6 +164,25 @@ class ArchLinuxARMRelease(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, 'iwd.service'):
                 audit.audit(output)
 
+    def test_the_audit_refuses_a_usb_network_that_stores_its_dhcp_lease(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output, _, _ = release(Path(directory))
+            path = output / 'rootfs.tar.gz'
+            with tarfile.open(path) as archive:
+                members = [(m, archive.extractfile(m).read() if m.isfile() else None) for m in archive]
+            record = json.loads((output / 'rootfs.json').read_text())
+            with tarfile.open(path, 'w:gz') as archive:
+                for member, data in members:
+                    if member.name == 'usr/lib/systemd/network/50-orchard-usb.network':
+                        data = data.replace(b'PersistLeases=no\n', b'')
+                        record['expanded_bytes'] -= member.size - len(data)
+                        member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data) if data is not None else None)
+            record.update(bytes=path.stat().st_size, sha256=alarm.sha(path))
+            (output / 'rootfs.json').write_text(json.dumps(record))
+            with self.assertRaises(AssertionError):
+                audit.audit(output)
+
     def test_the_audit_refuses_a_root_without_orchards_key(self):
         with tempfile.TemporaryDirectory() as directory:
             output, _, _ = release(Path(directory), drop={'usr/share/pacman/keyrings/orchard-trusted'})

@@ -18,3 +18,8 @@ PoolOffset=2
 PoolSize=1
 EmitRouter=no
 EmitDNS=no
+# No stored lease: the pool has one address, and the computer's end of the gadget gets a new
+# MAC address at every start. A lease kept in /var/lib/systemd/network/dhcp-server-lease/ and
+# loaded again at the next start (for its hour) holds .2 for a MAC that is gone, and the computer
+# gets no address: no SSH and no orchard shell until the hour is over.
+PersistLeases=no
