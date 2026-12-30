@@ -128,7 +128,7 @@ class ArchLinuxARMRelease(unittest.TestCase):
             with tarfile.open(output / 'rootfs.tar.gz') as archive:
                 names = archive.getnames()
                 read = lambda name: archive.extractfile(name).read()
-                self.assertEqual(read('etc/hostname'), b'orchard-archlinuxarm\n')
+                self.assertEqual(read('etc/hostname'), b'arch-btw\n')
                 self.assertEqual(archive.getmember(WANTS + 'multi-user.target.wants/orchard-ready.service').linkname,
                                  '/usr/lib/systemd/system/orchard-ready.service')
                 self.assertEqual(archive.getmember(WANTS + 'multi-user.target.wants/orchard-pacman-init.service')

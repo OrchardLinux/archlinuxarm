@@ -32,7 +32,8 @@ UNITS = ('orchard-platform.service', 'orchard-splash.service', 'orchard-ready.se
          'orchard-pacman-init.service')
 # The boot splash: m1n1 paints it when an entry starts (orchard docs/boot-contract.md, Splash).
 SPLASH_PATH = 'usr/share/orchard/splash'
-HOSTNAME = 'orchard-archlinuxarm'
+# The device's name on the network: Arch Linux ARM, btw.
+HOSTNAME = 'arch-btw'
 
 
 def mode(name):
