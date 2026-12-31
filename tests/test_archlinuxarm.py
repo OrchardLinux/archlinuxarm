@@ -5,6 +5,7 @@ import io
 import json
 from pathlib import Path
 import shutil
+import struct
 import tarfile
 import tempfile
 import tomllib
@@ -121,7 +122,48 @@ def release(output, version='0.1.0', arch='aarch64', **kwargs):
     return release, record, alarm.manifests(release, version, root, arch)
 
 
+# newuidmap's capability as shadow's package sets it (cap_setuid=ep): vfs_cap_data, revision 2.
+SETUID_CAPABILITY = struct.pack('<5I', 0x02000001, 1 << 7, 0, 0, 0)
+CAPABILITY = 'SCHILY.xattr.security.capability'
+
+
+def with_capability(base_path, receipt, long_name):
+    """The base as build_base.py's POSIX tar leaves it: newuidmap's capability in a pax record, and a
+    long path named by a pax record as GNU tar writes it (./ first)."""
+    with tarfile.open(base_path) as archive:
+        members = [(m, archive.extractfile(m).read() if m.isfile() else None) for m in archive]
+    with tarfile.open(base_path, 'w:gz', format=tarfile.PAX_FORMAT) as archive:
+        for member, data in members:
+            archive.addfile(member, io.BytesIO(data) if data is not None else None)
+        for name, caps in (('usr/bin/newuidmap', SETUID_CAPABILITY), ('./' + long_name, None)):
+            member = tarfile.TarInfo(name)
+            member.size, member.mode = 3, 0o755
+            if caps:
+                member.pax_headers = {CAPABILITY: caps.decode('utf-8', 'surrogateescape')}
+            archive.addfile(member, io.BytesIO(b'elf'))
+    record = json.loads(receipt.read_text())
+    record.update(bytes=base_path.stat().st_size, sha256=alarm.sha(base_path))
+    receipt.write_text(json.dumps(record))
+
+
 class ArchLinuxARMRelease(unittest.TestCase):
+    def test_file_capabilities_reach_the_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            base_path = output / 'base.tar.gz'
+            receipt = fake_base(base_path)
+            long_name = 'usr/share/' + 'x' * 120
+            with_capability(base_path, receipt, long_name)
+            release = output / 'release'
+            release.mkdir()
+            alarm.root_archive(base_path, receipt, fake_artwork(output / 'artwork'), release, '0.1.0')
+            with tarfile.open(release / 'rootfs.tar.gz') as archive:
+                caps = archive.getmember('usr/bin/newuidmap').pax_headers[CAPABILITY]
+                self.assertEqual(caps.encode('utf-8', 'surrogateescape'), SETUID_CAPABILITY)
+                # The long path under its normalized name, not the base's ./ one.
+                self.assertIn(long_name, archive.getnames())
+                self.assertNotIn('./' + long_name, archive.getnames())
+
     def test_the_root_has_ssh_serial_wifi_and_the_orchard_repository(self):
         with tempfile.TemporaryDirectory() as directory:
             output, record, _ = release(Path(directory))
@@ -256,6 +298,15 @@ class ArchLinuxARMRelease(unittest.TestCase):
 
 
 class ArchLinuxARMBase(unittest.TestCase):
+    def test_the_base_export_keeps_file_capabilities_and_no_other_attribute(self):
+        self.assertEqual(base.EXPORT[-2:], ['--xattrs', '--xattrs-include=security.capability'])
+        self.assertIn('--format=posix', base.EXPORT)
+        source = (PROJECT / 'build_base.py').read_text()
+        # The native export and the one inside the container alike.
+        self.assertIn("command = [*EXPORT, '-C', str(root), '-cf', '-', '.']", source)
+        self.assertIn("f'\\n{shlex.join(EXPORT)} -C {ROOT} -cf - . >&3\\n'", source)
+        self.assertEqual(source.count("'tar', '--numeric-owner', '--one-file-system'"), 1)
+
     def test_the_recipe_installs_with_pacman_and_no_kernel(self):
         recipe = (PROJECT / 'base/install-base').read_text()
         self.assertIn('pacman --root "$root" --hookdir "$hooks" -S --noconfirm $packages', recipe)
