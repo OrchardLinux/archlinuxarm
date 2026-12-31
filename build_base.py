@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -29,6 +30,12 @@ RECIPE = PROJECT / 'base'
 BOOTSTRAP = RECIPE / 'armv7/bootstrap.json'
 # Where the recipe leaves the root inside the build environment.
 ROOT = '/archroot'
+# The root as a tar, with the file capabilities its packages set (shadow's newuidmap and newgidmap,
+# ...): pacman wrote them as security.capability, which tar keeps only when asked, in a POSIX archive.
+# Only those: the build host's SELinux labels have no place in the root. No per-file atime, ctime or
+# sub-second mtime records, so the archive is otherwise as before.
+EXPORT = ['tar', '--numeric-owner', '--one-file-system', '--format=posix',
+          '--pax-option=delete=atime,delete=ctime,delete=mtime', '--xattrs', '--xattrs-include=security.capability']
 # Per root architecture: pacman's name for it, the environment's platform, and the receipt's
 # description.
 ARCHITECTURES = {
@@ -198,13 +205,13 @@ def main():
         work = Path(temp)
         if args.native:
             root, image = native_root(work, args.arch)
-            command = ['tar', '--numeric-owner', '--one-file-system', '-C', str(root), '-cf', '-', '.']
+            command = [*EXPORT, '-C', str(root), '-cf', '-', '.']
         else:
             # The environment runs the recipe and hands only the root it made out, as a tar on
             # stdout (the recipe's own output goes to stderr). Nothing is mounted into it.
             image = podman_image(args.arch)
             script = ('exec 3>&1 1>&2\n' + (RECIPE / 'install-base').read_text() +
-                      f'\ntar --numeric-owner --one-file-system -C {ROOT} -cf - . >&3\n')
+                      f'\n{shlex.join(EXPORT)} -C {ROOT} -cf - . >&3\n')
             command = ['podman', 'run', '--rm', '--platform', ARCHITECTURES[args.arch]['platform'],
                        '-e', 'ARCH=' + ARCHITECTURES[args.arch]['pacman'], image, '/bin/sh', '-ec', script]
         path = work / 'base.tar.gz'

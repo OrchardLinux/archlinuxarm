@@ -101,6 +101,10 @@ def root_archive(base, base_receipt, artwork, output, version, arch='aarch64'):
                     if not (member.isdir() or member.isfile() or member.issym() or member.islnk()):
                         raise ValueError('Special base member: ' + name)
                     member.name = name
+                    # A POSIX base names long paths in a pax record, which outranks the name; its
+                    # other records (a file capability) go on with the file.
+                    member.pax_headers = {key: value for key, value in member.pax_headers.items()
+                                          if key not in ('path', 'size')}
                     if name == 'root':
                         member.mode = 0o700
                     add(member, source.extractfile(member).read() if member.isfile() else None)
